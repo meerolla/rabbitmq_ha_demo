@@ -1,106 +1,125 @@
+# RabbitMQ High Availability Demo (Non‑HA vs HA)
 
-# RabbitMQ High Availability Demo (Non-HA vs HA)
+This repository demonstrates the difference between a **single-node
+RabbitMQ deployment** and a **high availability RabbitMQ cluster** using
+**quorum queues**.
 
-This project demonstrates the difference between **single-node RabbitMQ** and a **RabbitMQ cluster with high availability**.
+The project also includes a **performance benchmark** comparing
+throughput between:
 
-The demo shows how **message processing behaves when a node fails**, and how **HA clusters allow applications to continue processing messages after failure**.
+-   Non‑HA (single node)
+-   HA cluster (replicated quorum queue)
 
----
+This illustrates the **trade‑off between reliability and performance**
+in distributed systems.
+
+------------------------------------------------------------------------
 
 # Architecture
 
-## Non-HA (Single Node)
+## Non‑HA (Single Node)
 
 Producer → RabbitMQ Node → Queue → Consumer
 
 If the node crashes:
 
-- queue becomes unavailable
-- producer / consumer connections break
-- message processing stops
+-   queue becomes unavailable
+-   producer / consumer connections fail
+-   message processing stops
 
----
+------------------------------------------------------------------------
 
 ## HA Cluster (3 Nodes)
 
-Producer → RabbitMQ Cluster (rabbit1, rabbit2, rabbit3) → Quorum Queue → Consumer
+Producer → RabbitMQ Cluster → Quorum Queue → Consumer
 
-If one node crashes:
+Cluster nodes:
 
-- cluster elects a new leader
-- messages remain available
-- producer / consumer reconnect to another node
-- processing continues
+-   rabbit1
+-   rabbit2
+-   rabbit3
 
----
+If a node crashes:
+
+-   cluster elects a new leader
+-   messages remain available
+-   producer / consumer reconnect to another node
+-   processing continues
+
+------------------------------------------------------------------------
 
 # Features
 
-This demo illustrates:
+This project demonstrates:
 
-- RabbitMQ clustering
-- quorum queues
-- node failure simulation
-- client reconnection logic
-- high availability message processing
+-   RabbitMQ clustering
+-   quorum queues
+-   node failure simulation
+-   client reconnection logic
+-   performance benchmarking
+-   HA vs non‑HA throughput comparison
 
----
+------------------------------------------------------------------------
 
 # Project Structure
 
-rabbitmq-ha-demo
+rabbitmq-ha-demo/
 
-- docker-compose-single.yml   → single node RabbitMQ
-- docker-compose-cluster.yml  → 3 node RabbitMQ cluster
-- join_nodes.sh               → join nodes into cluster
-- kill_node.sh                → simulate node failure
-- producer.py                 → message producer
-- consumer.py                 → message consumer with reconnect
-- README.md
+docker-compose-single.yml\
+docker-compose-cluster.yml
 
----
+join_nodes.sh\
+kill_node.sh
+
+producer.py\
+consumer.py
+
+benchmark_producer.py\
+benchmark_runner.sh\
+plot_results.py
+
+benchmark_results.csv\
+benchmark_graph.png
+
+------------------------------------------------------------------------
 
 # Prerequisites
 
 Install:
 
-Docker  
-Python 3  
-pika
+Docker\
+Python 3
 
-Install Python dependency:
+Install dependencies:
 
-pip install pika
+pip install pika matplotlib
 
----
+------------------------------------------------------------------------
 
 # Ports
 
-This project intentionally uses different ports to avoid conflicts with other RabbitMQ demos.
-
-RabbitMQ AMQP → 5673  
+RabbitMQ AMQP → 5673\
 RabbitMQ Management UI → 15673
 
-Additional cluster nodes:
+Cluster nodes:
 
-rabbit2 → 5674  
+rabbit1 → 5673\
+rabbit2 → 5674\
 rabbit3 → 5675
 
----
+Management UI:
 
-# Demo 1 — Non-HA (Single Node)
+http://localhost:15673
+
+guest / guest
+
+------------------------------------------------------------------------
+
+# Demo 1 --- Non‑HA (Single Node)
 
 Start RabbitMQ:
 
 docker compose -f docker-compose-single.yml up -d
-
-Open management UI:
-
-http://localhost:15673
-
-Default credentials:
-
-guest / guest
 
 Start consumer:
 
@@ -110,27 +129,27 @@ Start producer:
 
 python producer.py
 
-Now simulate node failure:
+Simulate node failure:
 
 docker stop rabbit_single
 
 Result:
 
-- producer fails
-- consumer connection closes
-- message processing stops
+-   producer fails
+-   consumer disconnects
+-   message processing stops
 
----
+------------------------------------------------------------------------
 
-# Demo 2 — HA Cluster
+# Demo 2 --- HA Cluster
 
 Start cluster:
 
 docker compose -f docker-compose-cluster.yml up -d
 
-Join nodes into cluster:
+Join nodes:
 
-chmod +x join_nodes.sh  
+chmod +x join_nodes.sh\
 ./join_nodes.sh
 
 Verify cluster:
@@ -139,11 +158,11 @@ docker exec rabbit1 rabbitmqctl cluster_status
 
 Expected nodes:
 
-rabbit@rabbit1  
-rabbit@rabbit2  
+rabbit@rabbit1\
+rabbit@rabbit2\
 rabbit@rabbit3
 
----
+------------------------------------------------------------------------
 
 # Run HA Demo
 
@@ -155,43 +174,65 @@ Start producer:
 
 python producer.py
 
-Now simulate node failure:
+Simulate leader failure:
 
 docker stop rabbit1
 
 Expected behavior:
 
-- client detects connection loss
-- reconnects to another node
-- message processing continues
+Connection lost\
+Trying localhost:5674\
+Connected to localhost:5674\
+received: message 12001
 
-Example output:
+------------------------------------------------------------------------
 
-Connection lost  
-Trying localhost:5674  
-Connected to localhost:5674  
-received: message 12001  
+# Performance Benchmark
 
----
+Run automated benchmark:
 
-# Key Concepts Demonstrated
+chmod +x benchmark_runner.sh ./benchmark_runner.sh
 
-High Availability — RabbitMQ cluster continues operating after node failure
+Results saved to:
 
-Leader Election — Cluster automatically selects a new leader
+benchmark_results.csv
 
-Message Replication — Quorum queues replicate messages across nodes
+Example result:
 
-Client Resilience — Applications reconnect to healthy nodes
+scenario,messages,duration_sec,throughput_msg_sec
+single_node,200000,5.08,39403.42 ha_cluster,200000,8.45,23678.75
 
----
+  Scenario      Throughput
+  ------------- ---------------
+  Single node   \~39k msg/sec
+  HA cluster    \~23k msg/sec
+
+------------------------------------------------------------------------
+
+# Generate Benchmark Graph
+
+python plot_results.py
+
+Output:
+
+benchmark_graph.png
+
+------------------------------------------------------------------------
+
+# Key Concepts
+
+High Availability -- cluster survives node failure\
+Leader Election -- automatic leader selection\
+Message Replication -- quorum queue replication\
+Client Resilience -- reconnect to healthy nodes\
+Distributed System Trade‑off -- reliability vs performance
+
+------------------------------------------------------------------------
 
 # Why This Demo Matters
 
-In production distributed systems:
+In real production systems:
 
-- single-node message brokers create single points of failure
-- RabbitMQ clusters provide fault tolerance
-- clients must implement reconnection strategies
-
-This demo provides a practical example of how high availability messaging systems behave during node failures.
+-   single-node brokers create **single points of failure**
+-   distributed clusters provide **fault tolerance**
+-   replication introduces **performance overhead**

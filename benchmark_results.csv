@@ -1,0 +1,3 @@
+scenario,messages,duration_sec,throughput_msg_sec
+single_node,200000,5.08,39403.42
+ha_cluster,200000,8.45,23678.75
